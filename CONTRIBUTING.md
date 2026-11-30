@@ -25,7 +25,9 @@ Each project image is one link to its repository. Optional `docs` and `demo` URL
 
 The README displays all projects marked `featured: true` on one page, in JSON order. The top **All projects** link opens the repository list.
 
-`projectsPerRow` controls the maximum number of cards per row. Fixed-width linked cards wrap on narrow screens, keeping descriptions and tags readable. There are no paging controls or additional project pages. Narrow screens select an identity without the portrait and a stacked About → checklist → Tech & Tools illustration. Wider screens put the portrait beside the name and Tech & Tools to the right of About. The light and dark text assets use `<picture>` and `prefers-color-scheme`. The local preview displays the generated markup; inspect GitHub for final rendering.
+`projectsPerRow` controls the maximum number of cards per row. Fixed-width linked cards wrap on narrow screens, keeping descriptions and tags readable. Narrow screens select an identity without the portrait and a stacked About → checklist → Tech & Tools illustration. Wider screens put the portrait beside the name and Tech & Tools to the right of About.
+
+Edit `scripts/theme.ts` to adjust the generated light and dark palettes. GitHub selects images by its active theme using the `#gh-light-mode-only` and `#gh-dark-mode-only` fragments on links. The `<picture>` elements select the screen size. If a configured URL already has a fragment, the build preserves that destination and uses the browser color preference for that image. The local preview also uses the browser color preference.
 
 SVG outline lettering stays visually consistent on different machines. Its letters are not selectable like ordinary HTML text; the README supplies descriptive `alt` text and meaningful link labels for accessibility and its source retains the searchable wording. The optional project links are not interactive inside a card image; the whole image navigates to the repository.
 

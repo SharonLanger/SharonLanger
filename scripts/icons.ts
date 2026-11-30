@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type { Theme } from './theme.ts';
 
 export type Icon = { label: string; image?: string; iconOnly?: boolean };
 export type IconCatalog = Record<string, Icon>;
@@ -22,8 +23,9 @@ export function loadIcons(root: string): IconCatalog {
   }));
 }
 
-export function iconImage(icon: Icon, x: number, y: number, size: number): string {
+export function iconImage(icon: Icon, x: number, y: number, size: number, theme: Theme): string {
+  const outline = theme === 'light' ? ' filter="url(#icon-outline)"' : '';
   return icon.image
-    ? `<image x="${x}" y="${y}" width="${size}" height="${size}" href="${icon.image}" />`
+    ? `<image x="${x}" y="${y}" width="${size}" height="${size}" href="${icon.image}"${outline} />`
     : '';
 }

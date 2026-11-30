@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {load, renderProjectTable, renderReadme, validate, outputs} from './build.ts';
+import {palette, themes} from './theme.ts';
 
 const {profile,projects,icons}=load();
 test('valid configuration with repository links',()=>{validate(profile,projects,icons);assert.ok(projects.every(p=>p.links.repo.startsWith('https://')))});
@@ -10,35 +11,36 @@ test('three to six cards retain order, link the entire image and render complete
     const result=renderProjectTable(expanded,icons,2);
     assert.equal((result.match(/<p align="center">/g)??[]).length,Math.ceil(count/2));
     assert.ok(!result.includes('<details>'));
-    assert.equal((result.match(/<a href=/g)??[]).length,count);
-    assert.equal((result.match(/<img /g)??[]).length,count);
-    assert.equal((result.split('</p>')[0].match(/<a href=/g)??[]).length,2);
+    assert.equal((result.match(/<a href=/g)??[]).length,2*count);
+    assert.equal((result.match(/<img /g)??[]).length,2*count);
+    assert.equal((result.split('</p>')[0].match(/<a href=/g)??[]).length,4);
     assert.ok(result.includes('width="410"'));
     assert.ok(!/<table|<td|Repository<\/a>|stroke=/i.test(result));
-    expanded.forEach((item,i)=>{
-      const anchor=`<a href="${item.links.repo}"`;
-      assert.ok(result.includes(anchor));
-      if(i)assert.ok(result.indexOf(anchor)>result.indexOf(`<a href="${expanded[i-1].links.repo}"`));
-    });
+    for(const theme of themes){
+      const links=[...result.matchAll(new RegExp(`<a href="([^"]+)#gh-${theme}-mode-only"[^>]*><img `,'g'))].map(match=>match[1]);
+      assert.deepEqual(links,expanded.map(item=>item.links.repo));
+    }
   }
 });
 test('showcases exactly the JSON selection in JSON order on one page',()=>{
  const files=outputs(profile,projects,icons),readme=files.get('README.md')!;
- const cardIds = [...readme.matchAll(/aria-label="[^"]+ repository"><img src="assets\/generated\/([^"]+)\.svg"/g)].map(match => match[1]);
- assert.deepEqual(cardIds,projects.filter(p=>p.featured).map(p=>p.id));
- for(const project of projects){
-  assert.equal(readme.includes(`href="${project.links.repo}"`),project.featured);
-  assert.equal(files.has(`assets/generated/${project.id}.svg`),project.featured);
+ for(const theme of themes){
+  const cardIds = [...readme.matchAll(new RegExp(`aria-label="[^"]+ repository"><img src="assets/generated/project-([^"]+)-${theme}\\.svg"`,'g'))].map(match=>match[1]);
+  assert.deepEqual(cardIds,projects.filter(p=>p.featured).map(p=>p.id));
+  for(const project of projects){
+   assert.equal(readme.includes(`href="${project.links.repo}#gh-${theme}-mode-only"`),project.featured);
+   assert.equal(files.has(`assets/generated/project-${project.id}-${theme}.svg`),project.featured);
+  }
  }
  assert.ok(!readme.includes('pager-'));
  assert.ok(![...files.keys()].some(path=>path.startsWith('projects/')));
  assert.match(readme,/aria-label="All projects"/);
- assert.match(readme,/href="https:\/\/github.com\/SharonLanger\?tab=repositories"/);
+ assert.match(readme,/href="https:\/\/github.com\/SharonLanger\?tab=repositories#gh-light-mode-only"/);
 });
 test('mobile selects an identity without the portrait and retains full cards',()=>{
  const files=outputs(profile,projects,icons),readme=files.get('README.md')!;
  assert.match(readme,/media="\(max-width: 600px\)" srcset="assets\/generated\/identity-light.svg"/);
- assert.match(readme,/agent-playbook\.svg/);
+ assert.match(readme,/project-agent-playbook-light\.svg/);
  assert.ok(!readme.includes('agent-playbook-mobile.svg'));
  assert.ok(!files.get('assets/generated/identity-light.svg')!.includes('<image'));
  assert.match(files.get('assets/generated/identity-desktop-light.svg')!,/data:image\/png;base64,/);
@@ -68,20 +70,52 @@ test('generated assets are deterministic',()=>{
 
 test('all project tags use shared icons and keep accessible names',()=>{
   const files=outputs(profile,projects,icons);
-  for (const project of projects.filter(p => p.featured)) {
-    const card = files.get(`assets/generated/${project.id}.svg`)!;
-    for (const id of project.tags) {
-      assert.ok(card.includes(icons[id].image!));
-      assert.ok(card.includes(icons[id].label));
+  for(const theme of themes){
+    for(const project of projects.filter(p=>p.featured)){
+      const card=files.get(`assets/generated/project-${project.id}-${theme}.svg`)!;
+      for(const id of project.tags){
+        assert.ok(card.includes(icons[id].image!));
+        assert.ok(card.includes(icons[id].label));
+      }
     }
+    const tools=files.get(`assets/generated/profile-info-mobile-${theme}.svg`)!;
+    const repositories=files.get(`assets/generated/link-all-projects-${theme}.svg`)!;
+    assert.ok(tools.includes(icons.python.image!));
+    assert.ok(tools.includes(icons.github.image!));
+    assert.ok(repositories.includes(icons.github.image!));
   }
-  const tools=files.get('assets/generated/profile-info-mobile-dark.svg')!;
-  const repositories=files.get('assets/generated/link-all-projects.svg')!;
-  assert.ok(tools.includes(icons.python.image!));
-  assert.ok(tools.includes(icons.github.image!));
-  assert.ok(repositories.includes(icons.github.image!));
   const withLinkedIn={...profile,links:profile.links.map(link=>link.icon==='linkedin'?{...link,url:'https://www.linkedin.com/in/example/'}:link)};
-  assert.ok(outputs(withLinkedIn,projects,icons).get('assets/generated/link-linkedin.svg')!.includes(icons.linkedin.image!));
+  assert.ok(outputs(withLinkedIn,projects,icons).get('assets/generated/link-linkedin-dark.svg')!.includes(icons.linkedin.image!));
   assert.throws(()=>validate(profile,[{...projects[0],tags:['unknown-tag']}],icons),/Unknown icon or tag ID/);
   assert.throws(()=>validate(profile,[{...projects[0],tags:['text-only']}],{...icons,'text-only':{label:'Text only'}}),/requires an SVG/);
+});
+
+test('theme pairs use matching palettes and preserve responsive assets and scene images',()=>{
+  const files=outputs(profile,projects,icons), readme=files.get('README.md')!;
+  for(const theme of themes){
+    const colors=palette[theme];
+    const card=files.get(`assets/generated/project-agent-playbook-${theme}.svg`)!;
+    assert.ok(card.includes(`fill="${colors.card}"`));
+    assert.ok(card.includes(`fill="${colors.tag}"`));
+    assert.ok(card.includes(`fill="${colors.text}"`));
+    for(const size of ['desktop','mobile']){
+      assert.ok(files.get(`assets/generated/profile-info-${size}-${theme}.svg`)!.includes(`fill="${colors.iconTile}"`));
+    }
+    assert.ok(files.get(`assets/generated/link-blog-${theme}.svg`)!.includes(`fill="${colors.link}"`));
+    assert.ok(readme.includes(`profile-info-desktop-${theme}.svg#gh-${theme}-mode-only"><picture>`));
+    assert.ok(readme.includes(`srcset="assets/generated/profile-info-mobile-${theme}.svg"`));
+  }
+  for(const asset of ['hero','footer']){
+    assert.equal((readme.match(new RegExp(`src="assets/${asset}\\.webp"`,'g'))??[]).length,1);
+  }
+  const imageRefs=[...readme.matchAll(/(?:src|srcset)="(assets\/generated\/[^"#]+)"/g)].map(match=>match[1]);
+  assert.deepEqual(new Set(imageRefs),new Set([...files.keys()].filter(path=>path.endsWith('.svg'))));
+});
+
+test('a configured URL fragment remains part of the destination',()=>{
+  const url='https://example.com/blog#posts';
+  const withFragment={...profile,links:[{label:'Blog',icon:'book',url}]};
+  const readme=renderReadme(withFragment,projects,icons);
+  assert.ok(readme.includes(`href="${url}"`));
+  assert.ok(readme.includes('srcset="assets/generated/link-blog-dark.svg"'));
 });
