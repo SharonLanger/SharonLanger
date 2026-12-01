@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {load, renderProjectTable, renderReadme, validate, outputs} from './build.ts';
 import {palette, themes} from './theme.ts';
+import {projectTitle} from './art.ts';
+import {width} from './pixel.ts';
 
 const {profile,projects,icons}=load();
 test('valid configuration with repository links',()=>{validate(profile,projects,icons);assert.ok(projects.every(p=>p.links.repo.startsWith('https://')))});
@@ -14,13 +16,24 @@ test('three to six cards retain order, link the entire image and render complete
     assert.equal((result.match(/<a href=/g)??[]).length,2*count);
     assert.equal((result.match(/<img /g)??[]).length,2*count);
     assert.equal((result.split('</p>')[0].match(/<a href=/g)??[]).length,4);
-    assert.ok(result.includes('width="410"'));
+    assert.ok(result.includes('width="404"'));
     assert.ok(!/<table|<td|Repository<\/a>|stroke=/i.test(result));
     for(const theme of themes){
       const links=[...result.matchAll(new RegExp(`<a href="([^"]+)#gh-${theme}-mode-only"[^>]*><img `,'g'))].map(match=>match[1]);
       assert.deepEqual(links,expanded.map(item=>item.links.repo));
     }
   }
+});
+test('three cards are the desktop default and project titles are drawn without clipping',()=>{
+  assert.equal(profile.layout.projectsPerRow,3);
+  const featured=projects.filter(p=>p.featured);
+  assert.equal((renderProjectTable(featured,icons,3).match(/<p align="center">/g)??[]).length,1);
+  for(const project of featured)assert.deepEqual(projectTitle(project.name).lines,[project.name]);
+  const longer='Exceptionally Long Project Title for Test';
+  const wrapped=projectTitle(longer);
+  assert.equal(wrapped.lines.length,2);
+  assert.equal(wrapped.lines.join(' '),longer);
+  assert.ok(wrapped.lines.every(line=>width(line,wrapped.size)<=245));
 });
 test('showcases exactly the JSON selection in JSON order on one page',()=>{
  const files=outputs(profile,projects,icons),readme=files.get('README.md')!;
@@ -46,7 +59,12 @@ test('mobile selects an identity without the portrait and retains full cards',()
  assert.match(files.get('assets/generated/identity-desktop-light.svg')!,/data:image\/png;base64,/);
  assert.ok(!readme.includes('src="assets/avatar-circle'));
 });
-test('empty optional links remain hidden',()=>{const text=renderReadme(profile,projects,icons);assert.ok(!text.includes('href=""'));assert.ok(!text.includes('LinkedIn'));});
+test('LinkedIn is the first profile link and empty optional links remain hidden',()=>{
+ const readme=renderReadme(profile,projects,icons);
+ assert.ok(!readme.includes('href=""'));
+ assert.ok(!readme.includes('aria-label="Contact"'));
+ assert.match(readme,/<p align="center"><a href="https:\/\/www\.linkedin\.com\/in\/[^"#]+#gh-light-mode-only" aria-label="LinkedIn">/);
+});
 test('profile SVGs reflect changed text and escape markup',()=>{
   const changed={...profile,name:'A New Name',headline:'A new headline',about:{description:'Hello <world>',highlights:['Build & share']}};
   const files=outputs(changed,projects,icons);
@@ -99,7 +117,9 @@ test('theme pairs use matching palettes and preserve responsive assets and scene
     assert.ok(card.includes(`fill="${colors.tag}"`));
     assert.ok(card.includes(`fill="${colors.text}"`));
     for(const size of ['desktop','mobile']){
-      assert.ok(files.get(`assets/generated/profile-info-${size}-${theme}.svg`)!.includes(`fill="${colors.iconTile}"`));
+      const info=files.get(`assets/generated/profile-info-${size}-${theme}.svg`)!;
+      assert.ok(info.includes(`fill="${colors.card}"`));
+      assert.ok(info.includes(`fill="${colors.link}"`));
     }
     assert.ok(files.get(`assets/generated/link-blog-${theme}.svg`)!.includes(`fill="${colors.link}"`));
     assert.ok(readme.includes(`profile-info-desktop-${theme}.svg#gh-${theme}-mode-only"><picture>`));
@@ -108,6 +128,8 @@ test('theme pairs use matching palettes and preserve responsive assets and scene
   for(const asset of ['hero','footer']){
     assert.equal((readme.match(new RegExp(`src="assets/${asset}\\.webp"`,'g'))??[]).length,1);
   }
+  assert.match(readme,/href="assets\/footer-light.svg#gh-light-mode-only"/);
+  assert.match(readme,/href="assets\/footer.webp#gh-dark-mode-only"/);
   const imageRefs=[...readme.matchAll(/(?:src|srcset)="(assets\/generated\/[^"#]+)"/g)].map(match=>match[1]);
   assert.deepEqual(new Set(imageRefs),new Set([...files.keys()].filter(path=>path.endsWith('.svg'))));
 });
