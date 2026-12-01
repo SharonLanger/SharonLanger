@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { cardSvg, escapeXml } from './art.ts';
 import { pixelText, width, wrap } from './pixel.ts';
 import { iconImage, loadIcons, type IconCatalog } from './icons.ts';
+import { iconOutline, palette, themes, type Theme } from './theme.ts';
 
 export type SocialLink = { label:string; icon:string; url:string };
 export type Profile = {
@@ -67,33 +68,36 @@ export function renderProjectTable(items:Project[],icons:IconCatalog,columns=3,a
   for(let index=0;index<items.length;index+=columns){
     const cards=items.slice(index,index+columns).map(p=>{
       const alt = [p.name, p.description, ...p.tags.map(id => icons[id].label)].join(' — ');
-      return `<a href="${esc(p.links.repo)}" aria-label="${esc(p.name)} repository"><img src="${assetPrefix}generated/${p.id}.svg" alt="${esc(alt)}" width="${cardWidth}" /></a>`;
+      return themedImage(`project-${p.id}`,alt,`width="${cardWidth}"`,assetPrefix,{url:p.links.repo,label:`${p.name} repository`});
     });
     rows.push(`<p align="center">${cards.join(' &nbsp;&nbsp; ')}</p>`);
   }
   return rows.join('\n');
 }
-function headingSvg(label:string,dark:boolean):string{
- return `<svg xmlns="http://www.w3.org/2000/svg" width="350" height="47" viewBox="0 0 350 47" role="img" aria-label="${esc(label)}">${pixelText(4,32,label,24,dark?'#f5e7bf':'#614b22')}</svg>`;
+function headingSvg(label:string,theme:Theme):string{
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="350" height="47" viewBox="0 0 350 47" role="img" aria-label="${esc(label)}">${pixelText(4,32,label,24,palette[theme].heading)}</svg>`;
 }
-function identitySvg(p:Profile,dark:boolean):string{
+function identitySvg(p:Profile,theme:Theme):string{
+ const colors = palette[theme];
  const subtitle=wrap(p.headline,16,334,6);
  return `<svg xmlns="http://www.w3.org/2000/svg" width="350" height="${70+subtitle.length*25}" viewBox="0 0 350 ${70+subtitle.length*25}" role="img" aria-label="${esc(p.name)} — ${esc(p.headline)}">`+
- pixelText((350-width(p.name,33))/2,40,p.name,33,dark?'#ffda86':'#694920')+
- subtitle.map((line,i)=>pixelText((350-width(line,16))/2,69+i*25,line,16,dark?'#d3e5fb':'#263c60')).join('')+'</svg>';
+ pixelText((350-width(p.name,33))/2,40,p.name,33,colors.name)+
+ subtitle.map((line,i)=>pixelText((350-width(line,16))/2,69+i*25,line,16,colors.headline)).join('')+'</svg>';
 }
-function desktopIdentitySvg(p:Profile,dark:boolean):string{
+function desktopIdentitySvg(p:Profile,theme:Theme):string{
+ const colors = palette[theme];
  const portrait=readFileSync(resolve(root,'assets/avatar-circle.png')).toString('base64');
  const subtitle=wrap(p.headline,17,530,4);
  return `<svg xmlns="http://www.w3.org/2000/svg" width="790" height="178" viewBox="0 0 790 178" role="img" aria-label="${esc(p.name)} — ${esc(p.headline)}">`+
  `<image x="8" y="4" width="168" height="168" href="data:image/png;base64,${portrait}" />`+
- pixelText(220+(550-width(p.name,37))/2,65,p.name,37,dark?'#ffda86':'#694920')+
- subtitle.map((line,i)=>pixelText(220+(550-width(line,17))/2,105+i*28,line,17,dark?'#d3e5fb':'#263c60')).join('')+'</svg>';
+ pixelText(220+(550-width(p.name,37))/2,65,p.name,37,colors.name)+
+ subtitle.map((line,i)=>pixelText(220+(550-width(line,17))/2,105+i*28,line,17,colors.headline)).join('')+'</svg>';
 }
 function profileInfoAlt(p: Profile, icons: IconCatalog): string {
  return `About: ${p.about.description}; ${p.about.highlights.join('; ')}. Tech and Tools: ${p.skills.map(id => icons[id].label).join(', ')}`;
 }
-function profileInfoSvg(p:Profile,icons:IconCatalog,dark:boolean,mobile:boolean):string{
+function profileInfoSvg(p:Profile,icons:IconCatalog,theme:Theme,mobile:boolean):string{
+ const colors = palette[theme];
  const w=mobile?350:790;
  const left=mobile?4:18;
  const description=wrap(p.about.description,16,mobile?330:350,22);
@@ -110,64 +114,63 @@ function profileInfoSvg(p:Profile,icons:IconCatalog,dark:boolean,mobile:boolean)
  const badgesEnd = textSkillsY + Math.ceil(textSkills.length / 2) * 44;
  const h=Math.max(leftEnd,badgesEnd)+18;
  const alt = profileInfoAlt(p, icons);
- const foreground=dark?'#e0eaf7':'#253a59';
- const green=dark?'#a7e0cc':'#176047';
- const title=dark?'#f5e7bf':'#614b22';
  const logoBadges = logos.map((logo, i) => {
   const x = toolsX + (i % 6) * 55;
   const y = badgesY + Math.floor(i / 6) * 55;
-  return `<rect x="${x}" y="${y}" width="47" height="47" rx="7" fill="#263454"/>` + iconImage(logo, x + 5.5, y + 5.5, 36);
+  return `<rect x="${x}" y="${y}" width="47" height="47" rx="7" fill="${colors.iconTile}"/>` + iconImage(logo, x + 5.5, y + 5.5, 36, theme);
  }).join('');
  const badges=textSkills.map((skill,i)=>{
   const x=toolsX+(i%2)*(mobile?174:184),y=textSkillsY+Math.floor(i/2)*44;
   const labelOffset = skill.image ? 38 : 10;
   const badgeWidth = mobile ? 166 : 174;
-  return `<rect x="${x}" y="${y}" width="${badgeWidth}" height="37" rx="7" fill="#263454"/>`+
-   iconImage(skill, x + 7, y + 6, 25) +
-   pixelText(x+labelOffset,y+25,wrap(skill.label,13,badgeWidth-labelOffset-8,1)[0],13,'#f3f3fc');
+  return `<rect x="${x}" y="${y}" width="${badgeWidth}" height="37" rx="7" fill="${colors.iconTile}"/>`+
+   iconImage(skill, x + 7, y + 6, 25, theme) +
+   pixelText(x+labelOffset,y+25,wrap(skill.label,13,badgeWidth-labelOffset-8,1)[0],13,colors.text);
  }).join('');
  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(alt)}">`+
- pixelText(left,40,'About',24,title)+
- description.map((line,i)=>pixelText(left,70+i*25,line,16,foreground)).join('')+
- checks.map((item,i)=>(item.first?iconImage(icons.check,left+7,checksY-17+i*27,19):'')+
- pixelText(left+35,checksY+i*27,item.line,16,green)).join('')+
- pixelText(toolsX,toolsTitleY,'Tech & Tools',24,title)+logoBadges+badges+'</svg>';
+ iconOutline(theme)+pixelText(left,40,'About',24,colors.heading)+
+ description.map((line,i)=>pixelText(left,70+i*25,line,16,colors.text)).join('')+
+ checks.map((item,i)=>(item.first?iconImage(icons.check,left+7,checksY-17+i*27,19,theme):'')+
+ pixelText(left+35,checksY+i*27,item.line,16,colors.checklist)).join('')+
+ pixelText(toolsX,toolsTitleY,'Tech & Tools',24,colors.heading)+logoBadges+badges+'</svg>';
 }
-function socialSvg(link:SocialLink, icons:IconCatalog):string{
+function socialSvg(link:SocialLink, icons:IconCatalog, theme:Theme):string{
+ const colors = palette[theme];
  const label=link.label;
  const icon=icons[link.icon];
  const labelX=icon.image?46:12;
  const badgeWidth=Math.ceil(width(label,15)+labelX+12);
- return `<svg xmlns="http://www.w3.org/2000/svg" width="${badgeWidth}" height="38" viewBox="0 0 ${badgeWidth} 38" role="img" aria-label="${esc(label)}"><rect width="${badgeWidth}" height="38" rx="7" fill="#243b57"/>${iconImage(icon,12,7,24)}${pixelText(labelX,25,label,15,'#aee5ff')}</svg>`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="${badgeWidth}" height="38" viewBox="0 0 ${badgeWidth} 38" role="img" aria-label="${esc(label)}">${iconOutline(theme)}<rect width="${badgeWidth}" height="38" rx="7" fill="${colors.link}"/>${iconImage(icon,12,7,24,theme)}${pixelText(labelX,25,label,15,colors.linkText)}</svg>`;
 }
-function showLinks(links:SocialLink[],base='assets/'):string {return links.filter(l=>l.url!=='').map(l=>`<a href="${esc(l.url)}" aria-label="${esc(l.label)}"><img src="${base}generated/link-${slug(l.label)}.svg" alt="${esc(l.label)}" height="38" /></a>`).join(' ');}
-function themed(name:string,alt:string,w:number,base='assets/'):string{
- return `<picture><source media="(prefers-color-scheme: dark)" srcset="${base}generated/${name}-dark.svg" /><img src="${base}generated/${name}-light.svg" alt="${esc(alt)}" width="${w}" /></picture>`;
+function showLinks(links:SocialLink[],base='assets/'):string {
+ return links.filter(l=>l.url!=='').map(l=>themedImage(`link-${slug(l.label)}`,l.label,'height="38"',base,l)).join(' ');
 }
-function responsiveIdentity(p:Profile,base='assets/'):string{
- const alt=p.name+' — '+p.headline;
- return `<picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="${base}generated/identity-dark.svg" />`+
- `<source media="(max-width: 600px)" srcset="${base}generated/identity-light.svg" />`+
- `<source media="(prefers-color-scheme: dark)" srcset="${base}generated/identity-desktop-dark.svg" />`+
- `<img src="${base}generated/identity-desktop-light.svg" alt="${esc(alt)}" width="790" /></picture>`;
+// GitHub controls visibility using the anchor fragment. Keep an existing destination fragment intact.
+function themedImage(name:string,alt:string,size:string,base:string,link?:Pick<SocialLink,'url'|'label'>,mobileName?:string):string{
+ const asset = `${base}generated/`;
+ const src = (theme: Theme) => `${asset}${name}-${theme}.svg`;
+ const image = (theme: Theme) => `<img src="${src(theme)}" alt="${esc(alt)}" ${size} />`;
+ const label = link ? ` aria-label="${esc(link.label)}"` : '';
+ if(link?.url.includes('#')){
+  return `<a href="${esc(link.url)}"${label}><picture><source media="(prefers-color-scheme: dark)" srcset="${src('dark')}" />${image('light')}</picture></a>`;
+ }
+ return themes.map(theme=>{
+  const body = mobileName ? `<picture><source media="(max-width: 600px)" srcset="${asset}${mobileName}-${theme}.svg" />${image(theme)}</picture>` : image(theme);
+  return `<a href="${esc(link?.url ?? src(theme))}#gh-${theme}-mode-only"${label}>${body}</a>`;
+ }).join('');
 }
 function renderAbout(p:Profile,icons:IconCatalog,base='assets/'):string{
- const alt = profileInfoAlt(p, icons);
- return `<p align="center"><picture>`+
- `<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="${base}generated/profile-info-mobile-dark.svg" />`+
- `<source media="(max-width: 600px)" srcset="${base}generated/profile-info-mobile-light.svg" />`+
- `<source media="(prefers-color-scheme: dark)" srcset="${base}generated/profile-info-desktop-dark.svg" />`+
- `<img src="${base}generated/profile-info-desktop-light.svg" alt="${esc(alt)}" width="790" /></picture></p>`;
+ return `<p align="center">${themedImage('profile-info-desktop',profileInfoAlt(p,icons),'width="790"',base,undefined,'profile-info-mobile')}</p>`;
 }
 export const slug=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 export function renderReadme(p:Profile,projects:Project[],icons:IconCatalog):string{
  const base='assets/';
  const cards=renderProjectTable(projects.filter(x=>x.featured),icons,p.layout.projectsPerRow,base);
- const gallery=`<p align="center">${themed('heading-projects','Featured Projects',350,base)}</p>\n${cards}`;
+ const gallery=`<p align="center">${themedImage('heading-projects','Featured Projects','width="350"',base)}</p>\n${cards}`;
  const links=showLinks(p.links,base);
  return `<!-- GENERATED FILE. Edit data/profile.json, data/projects.json, or data/icons.json, then run npm run build. -->\n\n`+
  `<p align="center"><img src="${base}hero.webp" alt="Cozy pixel-art cabin at sunset. Sharon codes beside Winston, a cat, and a friendly AI robot." width="100%" /></p>\n\n`+
- `<p align="center">${responsiveIdentity(p,base)}</p>\n`+
+ `<p align="center">${themedImage('identity-desktop',`${p.name} — ${p.headline}`,'width="790"',base,undefined,'identity')}</p>\n`+
  (links?`<p align="center">${links}</p>\n`:'')+`\n`+
  `${gallery}\n\n`+renderAbout(p,icons,base)+`\n\n`+
  `<p align="center"><img src="${base}footer.webp" alt="Winston the dog and a sleeping cat resting in the grass" width="100%" /></p>\n\n`+
@@ -176,16 +179,15 @@ export function renderReadme(p:Profile,projects:Project[],icons:IconCatalog):str
 export function outputs(profile:Profile,projects:Project[],icons:IconCatalog):Map<string,string>{
  const files=new Map<string,string>();
  files.set('README.md',renderReadme(profile,projects,icons));
- for(const dark of [false,true]){
-  const theme=dark?'dark':'light';
-  files.set(`assets/generated/identity-${theme}.svg`,identitySvg(profile,dark));
-  files.set(`assets/generated/identity-desktop-${theme}.svg`,desktopIdentitySvg(profile,dark));
-  files.set(`assets/generated/profile-info-desktop-${theme}.svg`,profileInfoSvg(profile,icons,dark,false));
-  files.set(`assets/generated/profile-info-mobile-${theme}.svg`,profileInfoSvg(profile,icons,dark,true));
-  files.set(`assets/generated/heading-projects-${theme}.svg`,headingSvg('Featured Projects',dark));
+ for(const theme of themes){
+  files.set(`assets/generated/identity-${theme}.svg`,identitySvg(profile,theme));
+  files.set(`assets/generated/identity-desktop-${theme}.svg`,desktopIdentitySvg(profile,theme));
+  files.set(`assets/generated/profile-info-desktop-${theme}.svg`,profileInfoSvg(profile,icons,theme,false));
+  files.set(`assets/generated/profile-info-mobile-${theme}.svg`,profileInfoSvg(profile,icons,theme,true));
+  files.set(`assets/generated/heading-projects-${theme}.svg`,headingSvg('Featured Projects',theme));
+  for(const link of profile.links.filter(l=>l.url))files.set(`assets/generated/link-${slug(link.label)}-${theme}.svg`,socialSvg(link,icons,theme));
+  for(const project of projects.filter(p=>p.featured))files.set(`assets/generated/project-${project.id}-${theme}.svg`,cardSvg(project,icons,theme));
  }
- for(const link of profile.links.filter(l=>l.url))files.set(`assets/generated/link-${slug(link.label)}.svg`,socialSvg(link,icons));
- for(const project of projects.filter(p=>p.featured))files.set(`assets/generated/${project.id}.svg`,cardSvg(project,icons));
  return files;
 }
 export function run(check=false):void{
