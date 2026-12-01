@@ -64,7 +64,7 @@ export function load():{profile:Profile;projects:Project[];icons:IconCatalog}{
 export function renderProjectTable(items:Project[],icons:IconCatalog,columns=3,assetPrefix='assets/'):string{
   if(items.length===0)return '_More projects coming soon._';
   const rows:string[]=[];
-  const cardWidth=Math.floor(820/columns);
+  const cardWidth=Math.min(410,Math.floor((820-12*(columns-1))/columns));
   for(let index=0;index<items.length;index+=columns){
     const cards=items.slice(index,index+columns).map(p=>{
       const alt = [p.name, p.description, ...p.tags.map(id => icons[id].label)].join(' — ');
@@ -74,8 +74,14 @@ export function renderProjectTable(items:Project[],icons:IconCatalog,columns=3,a
   }
   return rows.join('\n');
 }
+function sectionLabel(x:number,y:number,label:string,theme:Theme):string{
+ const colors=palette[theme];
+ const size=21;
+ const w=Math.ceil(width(label,size)+26);
+ return `<rect x="${x}" y="${y}" width="${w}" height="38" rx="7" fill="${colors.link}"/>${pixelText(x+13,y+26,label,size,colors.linkText)}`;
+}
 function headingSvg(label:string,theme:Theme):string{
- return `<svg xmlns="http://www.w3.org/2000/svg" width="350" height="47" viewBox="0 0 350 47" role="img" aria-label="${esc(label)}">${pixelText(4,32,label,24,palette[theme].heading)}</svg>`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" width="350" height="47" viewBox="0 0 350 47" role="img" aria-label="${esc(label)}">${sectionLabel(Math.floor((350-width(label,21)-26)/2),4,label,theme)}</svg>`;
 }
 function identitySvg(p:Profile,theme:Theme):string{
  const colors = palette[theme];
@@ -117,22 +123,22 @@ function profileInfoSvg(p:Profile,icons:IconCatalog,theme:Theme,mobile:boolean):
  const logoBadges = logos.map((logo, i) => {
   const x = toolsX + (i % 6) * 55;
   const y = badgesY + Math.floor(i / 6) * 55;
-  return `<rect x="${x}" y="${y}" width="47" height="47" rx="7" fill="${colors.iconTile}"/>` + iconImage(logo, x + 5.5, y + 5.5, 36, theme);
+  return `<rect x="${x}" y="${y}" width="47" height="47" rx="7" fill="${colors.card}"/>` + iconImage(logo, x + 5.5, y + 5.5, 36, theme);
  }).join('');
  const badges=textSkills.map((skill,i)=>{
   const x=toolsX+(i%2)*(mobile?174:184),y=textSkillsY+Math.floor(i/2)*44;
   const labelOffset = skill.image ? 38 : 10;
   const badgeWidth = mobile ? 166 : 174;
-  return `<rect x="${x}" y="${y}" width="${badgeWidth}" height="37" rx="7" fill="${colors.iconTile}"/>`+
+  return `<rect x="${x}" y="${y}" width="${badgeWidth}" height="37" rx="7" fill="${colors.card}"/>`+
    iconImage(skill, x + 7, y + 6, 25, theme) +
    pixelText(x+labelOffset,y+25,wrap(skill.label,13,badgeWidth-labelOffset-8,1)[0],13,colors.text);
  }).join('');
  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(alt)}">`+
- iconOutline(theme)+pixelText(left,40,'About',24,colors.heading)+
+ iconOutline(theme)+sectionLabel(left,11,'About',theme)+
  description.map((line,i)=>pixelText(left,70+i*25,line,16,colors.text)).join('')+
  checks.map((item,i)=>(item.first?iconImage(icons.check,left+7,checksY-17+i*27,19,theme):'')+
  pixelText(left+35,checksY+i*27,item.line,16,colors.checklist)).join('')+
- pixelText(toolsX,toolsTitleY,'Tech & Tools',24,colors.heading)+logoBadges+badges+'</svg>';
+ sectionLabel(toolsX,toolsTitleY-29,'Tech & Tools',theme)+logoBadges+badges+'</svg>';
 }
 function socialSvg(link:SocialLink, icons:IconCatalog, theme:Theme):string{
  const colors = palette[theme];
@@ -168,12 +174,17 @@ export function renderReadme(p:Profile,projects:Project[],icons:IconCatalog):str
  const cards=renderProjectTable(projects.filter(x=>x.featured),icons,p.layout.projectsPerRow,base);
  const gallery=`<p align="center">${themedImage('heading-projects','Featured Projects','width="350"',base)}</p>\n${cards}`;
  const links=showLinks(p.links,base);
+ const footerAlt='Winston the dog and a sleeping cat resting in the grass';
+ const footer=themes.map(theme=>{
+  const src=base+(theme==='light'?'footer-light.svg':'footer.webp');
+  return `<a href="${src}#gh-${theme}-mode-only"><img src="${src}" alt="${footerAlt}" width="100%" /></a>`;
+ }).join('');
  return `<!-- GENERATED FILE. Edit data/profile.json, data/projects.json, or data/icons.json, then run npm run build. -->\n\n`+
  `<p align="center"><img src="${base}hero.webp" alt="Cozy pixel-art cabin at sunset. Sharon codes beside Winston, a cat, and a friendly AI robot." width="100%" /></p>\n\n`+
  `<p align="center">${themedImage('identity-desktop',`${p.name} — ${p.headline}`,'width="790"',base,undefined,'identity')}</p>\n`+
  (links?`<p align="center">${links}</p>\n`:'')+`\n`+
  `${gallery}\n\n`+renderAbout(p,icons,base)+`\n\n`+
- `<p align="center"><img src="${base}footer.webp" alt="Winston the dog and a sleeping cat resting in the grass" width="100%" /></p>\n\n`+
+ `<p align="center">${footer}</p>\n\n`+
  `<!-- Generated with local TypeScript; see CONTRIBUTING.md for editing instructions. -->\n`;
 }
 export function outputs(profile:Profile,projects:Project[],icons:IconCatalog):Map<string,string>{

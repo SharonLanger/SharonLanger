@@ -11,14 +11,14 @@
   },
   "links": [
     {
+      "label": "LinkedIn",
+      "icon": "linkedin",
+      "url": "https://www.linkedin.com/in/sharon-langer-2aa683100"
+    },
+    {
       "label": "All projects",
       "icon": "github",
       "url": "https://github.com/SharonLanger?tab=repositories"
-    },
-    {
-      "label": "LinkedIn",
-      "icon": "linkedin",
-      "url": ""
     },
     {
       "label": "Blog",
@@ -50,6 +50,6 @@
     "dev-tools"
   ],
   "layout": {
-    "projectsPerRow": 2
+    "projectsPerRow": 3
   }
 }
